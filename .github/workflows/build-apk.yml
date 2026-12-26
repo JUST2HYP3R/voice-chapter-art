@@ -1,0 +1,39 @@
+name: Build Voice Chapter Art
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Voice goes first, because this checkout empties the folder.
+      - uses: actions/checkout@v7
+        with:
+          repository: PaulWoitaschek/Voice
+          ref: e34d181e26ab2611141b6005d964a0163b2149bb
+      - uses: actions/checkout@v7
+        with:
+          path: chapter-art
+      - name: Add chapter pictures to Voice
+        run: git apply --verbose chapter-art/voice-chapter-images.patch
+      - uses: ./.github/actions/build_setup
+      - name: Build the app
+        run: ./gradlew :app:assembleFossDebug -Pvoice.warningsAsErrors=false
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voice-chapter-art-apk
+          path: app/build/outputs/apk/foss/debug/*.apk
+          if-no-files-found: error
+      - name: Run the tests of the changed parts
+        run: >-
+          ./gradlew :core:playback:api:testDebugUnitTest
+          :core:playback:impl:testDebugUnitTest
+          :features:playbackScreen:testDebugUnitTest
+          -Pvoice.warningsAsErrors=false
